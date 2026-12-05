@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Topbar from '../components/Topbar'
 import Tabs from '../components/Tabs'
 import MsgBox from '../components/MsgBox'
@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabaseClient'
 import { calcularNotaFinal, CATEGORIAS } from '../lib/criterios'
 import { useAdminAuth } from '../hooks/useAdminAuth'
 import { useRealtimeRefresh } from '../hooks/useRealtimeRefresh'
+import { useLogo } from '../hooks/useLogo'
 
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // sin caracteres ambiguos (0/O, 1/I)
 
@@ -113,6 +114,8 @@ function PanelAdmin() {
         </button>
       </div>
 
+      <CardLogo />
+
       <Tabs
         items={[
           { value: 'proyectos', label: 'Proyectos' },
@@ -131,6 +134,137 @@ function PanelAdmin() {
       )}
       {tab === 'visitantes' && <TabVisitantes visitantes={visitantes} />}
     </>
+  )
+}
+
+const LOGO_BUCKET = 'branding'
+const LOGO_MAX_MB = 2
+
+function CardLogo() {
+  const logoActual = useLogo()
+  const [archivo, setArchivo] = useState(null)
+  const [preview, setPreview] = useState('')
+  const [subiendo, setSubiendo] = useState(false)
+  const [msg, setMsg] = useState({ text: '', type: '' })
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (!archivo) {
+      setPreview('')
+      return
+    }
+    const url = URL.createObjectURL(archivo)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [archivo])
+
+  function elegirArchivo(e) {
+    setMsg({ text: '', type: '' })
+    const f = e.target.files?.[0] || null
+    if (f && !f.type.startsWith('image/')) {
+      setMsg({ text: 'El archivo debe ser una imagen (PNG, JPG, WEBP, SVG…).', type: 'err' })
+      e.target.value = ''
+      return
+    }
+    if (f && f.size > LOGO_MAX_MB * 1024 * 1024) {
+      setMsg({ text: `La imagen no puede pesar más de ${LOGO_MAX_MB} MB.`, type: 'err' })
+      e.target.value = ''
+      return
+    }
+    setArchivo(f)
+  }
+
+  function limpiarSeleccion() {
+    setArchivo(null)
+    if (inputRef.current) inputRef.current.value = ''
+  }
+
+  async function subirLogo() {
+    if (!archivo) return
+    setSubiendo(true)
+    setMsg({ text: '', type: '' })
+
+    const ext = (archivo.name.split('.').pop() || 'png').toLowerCase()
+    const ruta = `logo-${Date.now()}.${ext}`
+
+    const { error: upError } = await supabase.storage
+      .from(LOGO_BUCKET)
+      .upload(ruta, archivo, { contentType: archivo.type, upsert: true })
+
+    if (upError) {
+      setSubiendo(false)
+      setMsg({ text: 'Error al subir la imagen: ' + upError.message, type: 'err' })
+      return
+    }
+
+    const { data: pub } = supabase.storage.from(LOGO_BUCKET).getPublicUrl(ruta)
+
+    const { error: cfgError } = await supabase
+      .from('config')
+      .update({ logo_url: pub.publicUrl })
+      .eq('key', 'estado')
+
+    setSubiendo(false)
+    if (cfgError) {
+      setMsg({ text: 'La imagen se subió, pero no se pudo guardar: ' + cfgError.message, type: 'err' })
+      return
+    }
+    limpiarSeleccion()
+    setMsg({ text: 'Logo actualizado.', type: 'ok' })
+  }
+
+  async function restaurarLogo() {
+    if (!confirm('¿Volver al logo original?')) return
+    setMsg({ text: '', type: '' })
+    const { error } = await supabase.from('config').update({ logo_url: null }).eq('key', 'estado')
+    if (error) setMsg({ text: 'No se pudo restaurar: ' + error.message, type: 'err' })
+    else setMsg({ text: 'Se restauró el logo original.', type: 'ok' })
+  }
+
+  const imgStyle = {
+    width: 96,
+    height: 96,
+    objectFit: 'contain',
+    borderRadius: 12,
+    background: 'rgba(255,255,255,.05)',
+    border: '1px solid rgba(255,255,255,.15)',
+  }
+
+  return (
+    <div className="card">
+      <h2>Logo del evento</h2>
+      <p style={{ color: 'var(--text-dim)', fontSize: '.85rem' }}>
+        Se muestra en la página de inicio y en la barra superior de todas las páginas. Formatos de
+        imagen, máximo {LOGO_MAX_MB} MB. Recomendado: cuadrado, fondo transparente.
+      </p>
+      <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0' }}>
+        <div style={{ textAlign: 'center' }}>
+          <img src={logoActual} alt="Logo actual" style={imgStyle} />
+          <div style={{ fontSize: '.75rem', color: 'var(--text-dim)' }}>Actual</div>
+        </div>
+        {preview && (
+          <div style={{ textAlign: 'center' }}>
+            <img src={preview} alt="Nuevo logo" style={imgStyle} />
+            <div style={{ fontSize: '.75rem', color: 'var(--text-dim)' }}>Nuevo</div>
+          </div>
+        )}
+      </div>
+      <input ref={inputRef} type="file" accept="image/*" onChange={elegirArchivo} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn gold" onClick={subirLogo} disabled={!archivo || subiendo}>
+          {subiendo ? 'Subiendo…' : 'Guardar nuevo logo'}
+        </button>
+        {archivo && (
+          <button className="btn secondary" onClick={limpiarSeleccion} disabled={subiendo}>
+            Cancelar
+          </button>
+        )}
+        <button className="btn secondary" onClick={restaurarLogo} disabled={subiendo}>
+          Restaurar original
+        </button>
+      </div>
+      <MsgBox text={msg.text} type={msg.type} />
+    </div>
   )
 }
 

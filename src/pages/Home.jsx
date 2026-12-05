@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useRef } from 'react'
 import './Home.css'
+import { useLogo } from '../hooks/useLogo'
 
 export default function Home() {
   const logoRef = useRef(null)
+  const logo = useLogo()
 
   function handleMouseMove(e) {
     const container = e.currentTarget
@@ -43,7 +45,7 @@ export default function Home() {
       <header className="h-topbar">
         <a href="#" className="h-brand">
           <img
-            src="/logo.jpg"
+            src={logo}
             alt="Logo"
             onError={(e) => {
               e.currentTarget.src = 'https://placehold.co/100x100/030712/00f0ff?text=FG'
@@ -74,7 +76,7 @@ export default function Home() {
           <img
             ref={logoRef}
             className="logo"
-            src="/logo.jpg"
+            src={logo}
             alt="Feria de Informática - Gaming Edition"
             onError={(e) => {
               e.currentTarget.src = 'https://placehold.co/300x300/030712/00f0ff?text=GAMING+EDITION'
