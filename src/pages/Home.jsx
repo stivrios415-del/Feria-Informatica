@@ -1,11 +1,16 @@
 import { Link } from 'react-router-dom'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import './Home.css'
-import { useLogo } from '../hooks/useLogo'
+import { useBranding } from '../hooks/useLogo'
 
 export default function Home() {
   const logoRef = useRef(null)
-  const logo = useLogo()
+  const { logo, nombre, subtitulo } = useBranding()
+  const nombreCompleto = subtitulo ? `${nombre} - ${subtitulo}` : nombre
+
+  useEffect(() => {
+    document.title = nombreCompleto
+  }, [nombreCompleto])
 
   function handleMouseMove(e) {
     const container = e.currentTarget
@@ -52,7 +57,7 @@ export default function Home() {
             }}
           />
           <h1>
-            FERIA <span>GAMING</span>
+            {nombre.toUpperCase()} {subtitulo && <span>{subtitulo.toUpperCase()}</span>}
           </h1>
         </a>
         <nav className="h-nav">
@@ -77,7 +82,7 @@ export default function Home() {
             ref={logoRef}
             className="logo"
             src={logo}
-            alt="Feria de Informática - Gaming Edition"
+            alt={nombreCompleto}
             onError={(e) => {
               e.currentTarget.src = 'https://placehold.co/300x300/030712/00f0ff?text=GAMING+EDITION'
             }}
@@ -87,7 +92,7 @@ export default function Home() {
         <div className="h-hero-copy">
           <span className="h-eyebrow">Feria escolar de tecnología</span>
           <h1>
-            FERIA DE INFORMÁTICA <b>GAMING EDITION</b>
+            {nombre.toUpperCase()} {subtitulo && <b>{subtitulo.toUpperCase()}</b>}
           </h1>
           <span className="h-rule" />
           <p className="lede">

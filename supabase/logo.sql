@@ -38,3 +38,7 @@ create policy "branding admin delete"
     bucket_id = 'branding'
     and exists (select 1 from public.admins a where a.id = auth.uid())
   );
+
+-- 4) Nombre y subtítulo de la feria editables (NULL = valores por defecto)
+alter table public.config add column if not exists nombre_feria text;
+alter table public.config add column if not exists subtitulo_feria text;

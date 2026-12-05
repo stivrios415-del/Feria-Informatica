@@ -8,7 +8,12 @@ import { supabase } from '../lib/supabaseClient'
 import { calcularNotaFinal, CATEGORIAS } from '../lib/criterios'
 import { useAdminAuth } from '../hooks/useAdminAuth'
 import { useRealtimeRefresh } from '../hooks/useRealtimeRefresh'
-import { useLogo } from '../hooks/useLogo'
+import {
+  useBranding,
+  useLogo,
+  NOMBRE_POR_DEFECTO,
+  SUBTITULO_POR_DEFECTO,
+} from '../hooks/useLogo'
 
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // sin caracteres ambiguos (0/O, 1/I)
 
@@ -114,6 +119,7 @@ function PanelAdmin() {
         </button>
       </div>
 
+      <CardNombre />
       <CardLogo />
 
       <Tabs
@@ -134,6 +140,104 @@ function PanelAdmin() {
       )}
       {tab === 'visitantes' && <TabVisitantes visitantes={visitantes} />}
     </>
+  )
+}
+
+function CardNombre() {
+  const { nombre: nombreActual, subtitulo: subtituloActual } = useBranding()
+  const [nombre, setNombre] = useState('')
+  const [subtitulo, setSubtitulo] = useState('')
+  const [editado, setEditado] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [msg, setMsg] = useState({ text: '', type: '' })
+
+  // Mientras el admin no haya tocado los campos, reflejan el valor guardado
+  useEffect(() => {
+    if (!editado) {
+      setNombre(nombreActual)
+      setSubtitulo(subtituloActual)
+    }
+  }, [nombreActual, subtituloActual, editado])
+
+  async function guardar(valores, textoOk) {
+    setGuardando(true)
+    setMsg({ text: '', type: '' })
+    const { error } = await supabase.from('config').update(valores).eq('key', 'estado')
+    setGuardando(false)
+    if (error) {
+      setMsg({ text: 'No se pudo guardar: ' + error.message, type: 'err' })
+      return
+    }
+    setEditado(false)
+    setMsg({ text: textoOk, type: 'ok' })
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault()
+    const n = nombre.trim()
+    if (!n) {
+      setMsg({ text: 'El nombre no puede quedar vacío.', type: 'err' })
+      return
+    }
+    guardar({ nombre_feria: n, subtitulo_feria: subtitulo.trim() }, 'Nombre actualizado.')
+  }
+
+  function restaurar() {
+    if (!confirm(`¿Volver al nombre original "${NOMBRE_POR_DEFECTO} ${SUBTITULO_POR_DEFECTO}"?`)) return
+    guardar({ nombre_feria: null, subtitulo_feria: null }, 'Se restauró el nombre original.')
+  }
+
+  return (
+    <div className="card">
+      <h2>Nombre de la feria</h2>
+      <p style={{ color: 'var(--text-dim)', fontSize: '.85rem' }}>
+        Aparece en la página de inicio, en la barra superior y en la pestaña del navegador. El
+        subtítulo se muestra resaltado en otro color; déjalo vacío si no quieres subtítulo.
+      </p>
+      <form onSubmit={handleSubmit}>
+        <label>Nombre</label>
+        <input
+          type="text"
+          required
+          maxLength={60}
+          placeholder={NOMBRE_POR_DEFECTO}
+          value={nombre}
+          onChange={(e) => {
+            setNombre(e.target.value)
+            setEditado(true)
+          }}
+        />
+        <label>Subtítulo (opcional)</label>
+        <input
+          type="text"
+          maxLength={40}
+          placeholder={SUBTITULO_POR_DEFECTO}
+          value={subtitulo}
+          onChange={(e) => {
+            setSubtitulo(e.target.value)
+            setEditado(true)
+          }}
+        />
+        <p style={{ fontSize: '.85rem', margin: '10px 0 0' }}>
+          Vista previa:{' '}
+          <b>
+            {(nombre.trim() || NOMBRE_POR_DEFECTO).toUpperCase()}{' '}
+            {subtitulo.trim() && (
+              <span style={{ color: 'var(--gold)' }}>{subtitulo.trim().toUpperCase()}</span>
+            )}
+          </b>
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn gold" type="submit" disabled={guardando || !editado}>
+            {guardando ? 'Guardando…' : 'Guardar nombre'}
+          </button>
+          <button className="btn secondary" type="button" onClick={restaurar} disabled={guardando}>
+            Restaurar original
+          </button>
+        </div>
+        <MsgBox text={msg.text} type={msg.type} />
+      </form>
+    </div>
   )
 }
 
